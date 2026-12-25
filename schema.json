@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MWSMB/preflight-cli/schema.json",
+  "title": "Preflight CLI Output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "data_feed",
+    "side",
+    "inputs",
+    "market_status",
+    "gates",
+    "go_no_go",
+    "warnings",
+    "disclaimer"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "generated_at": { "type": "string", "minLength": 1 },
+    "data_feed": { "type": "string", "enum": ["iex", "offline"] },
+    "side": { "const": "long" },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticker", "ticker_source",
+        "regime_symbol", "regime_symbol_source",
+        "equity", "equity_source",
+        "sma_window", "sma_window_source",
+        "vol_window", "vol_window_source",
+        "max_vol", "max_vol_source",
+        "max_spread_bps", "max_spread_bps_source",
+        "max_quote_age_s", "max_quote_age_s_source",
+        "max_loss_pct", "max_loss_pct_source",
+        "max_ticker_pct", "max_ticker_pct_source",
+        "reward_multiple", "reward_multiple_source"
+      ],
+      "properties": {
+        "ticker": { "type": "string", "minLength": 1 },
+        "ticker_source": { "enum": ["cli", "default", "derived"] },
+        "regime_symbol": { "type": "string", "minLength": 1 },
+        "regime_symbol_source": { "enum": ["cli", "default", "derived"] },
+        "equity": { "type": "number", "exclusiveMinimum": 0 },
+        "equity_source": { "enum": ["cli", "default", "derived"] },
+        "sma_window": { "type": "integer", "minimum": 1 },
+        "sma_window_source": { "enum": ["cli", "default", "derived"] },
+        "vol_window": { "type": "integer", "minimum": 2 },
+        "vol_window_source": { "enum": ["cli", "default", "derived"] },
+        "max_vol": { "type": "number", "exclusiveMinimum": 0 },
+        "max_vol_source": { "enum": ["cli", "default", "derived"] },
+        "max_spread_bps": { "type": "number", "minimum": 0 },
+        "max_spread_bps_source": { "enum": ["cli", "default", "derived"] },
+        "max_quote_age_s": { "type": "number", "minimum": 0 },
+        "max_quote_age_s_source": { "enum": ["cli", "default", "derived"] },
+        "max_loss_pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "max_loss_pct_source": { "enum": ["cli", "default", "derived"] },
+        "max_ticker_pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "max_ticker_pct_source": { "enum": ["cli", "default", "derived"] },
+        "reward_multiple": { "type": "number", "exclusiveMinimum": 0 },
+        "reward_multiple_source": { "enum": ["cli", "default", "derived"] }
+      }
+    },
+    "market_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["is_open", "session"],
+      "properties": {
+        "is_open": { "type": ["boolean", "null"] },
+        "session": { "type": "string", "enum": ["regular", "closed", "unknown"] }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regime", "quote", "sizing"],
+      "properties": {
+        "regime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "symbol", "last_completed_close", "sma_200", "above_sma",
+            "vol_annualized", "bars_used", "bars_required", "pass", "reasons"
+          ],
+          "properties": {
+            "symbol": { "type": "string" },
+            "last_completed_close": { "type": ["number", "null"] },
+            "sma_200": { "type": ["number", "null"] },
+            "above_sma": { "type": ["boolean", "null"] },
+            "vol_annualized": { "type": ["number", "null"] },
+            "bars_used": { "type": "integer", "minimum": 0 },
+            "bars_required": { "type": "integer", "minimum": 1 },
+            "pass": { "type": "boolean" },
+            "reasons": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "quote": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "symbol", "bid", "ask", "mid", "spread_bps",
+            "quote_age_s", "quote_ts", "pass", "reasons"
+          ],
+          "properties": {
+            "symbol": { "type": "string" },
+            "bid": { "type": ["number", "null"] },
+            "ask": { "type": ["number", "null"] },
+            "mid": { "type": ["number", "null"] },
+            "spread_bps": { "type": ["number", "null"] },
+            "quote_age_s": { "type": ["number", "null"] },
+            "quote_ts": { "type": ["string", "null"] },
+            "pass": { "type": "boolean" },
+            "reasons": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "sizing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "symbol", "reference_mid", "reference_stop", "risk_per_share",
+            "projected_target", "qty_by_risk", "qty_by_cap", "qty",
+            "binding_constraint", "stop_lookback", "pass", "reasons"
+          ],
+          "properties": {
+            "symbol": { "type": "string" },
+            "reference_mid": { "type": ["number", "null"] },
+            "reference_stop": { "type": ["number", "null"] },
+            "risk_per_share": { "type": ["number", "null"] },
+            "projected_target": { "type": ["number", "null"] },
+            "qty_by_risk": { "type": "integer", "minimum": 0 },
+            "qty_by_cap": { "type": "integer", "minimum": 0 },
+            "qty": { "type": "integer", "minimum": 0 },
+            "binding_constraint": { "enum": ["risk", "cap", "none"] },
+            "stop_lookback": { "type": "integer", "minimum": 1 },
+            "pass": { "type": "boolean" },
+            "reasons": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "go_no_go": { "type": "boolean" },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "disclaimer": { "type": "string", "minLength": 1 }
+  }
+}
