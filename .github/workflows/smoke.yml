@@ -1,0 +1,28 @@
+name: Preflight Live Smoke Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package and jsonschema
+        run: pip install . jsonschema
+      - name: Run live smoke check and validate schema
+        env:
+          APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+          APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+        run: |
+          preflight --ticker SPY --equity 10000 > /tmp/preflight.json
+          python - <<'PY'
+          import json, jsonschema
+          with open("schema.json") as f: schema = json.load(f)
+          with open("/tmp/preflight.json") as f: payload = json.load(f)
+          jsonschema.validate(instance=payload, schema=schema)
+          print("schema OK; go_no_go =", payload["go_no_go"])
+          PY
