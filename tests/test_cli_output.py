@@ -26,6 +26,7 @@ def test_cli_offline_schema_and_sources(tmp_path, capsys):
         "--equity", "50000",
         "--reward-multiple", "2.0",
         "--bars-file", str(bars_file),
+        "--regime-bars-file", str(bars_file),
         "--quote-file", str(quote_file),
     ])
     assert rc == 0
