@@ -6,25 +6,50 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-# Daily bars timestamp near 16:00 ET (20:00-21:00 UTC); a fixed UTC-5 offset
-# avoids tzdata dependency and never shifts the calendar day across DST.
-ET_APPROX = timezone(timedelta(hours=-5))
+MAX_BAR_AGE_DAYS = 7  # longest normal market closure is well under this
+
+
+def _nth_sunday(year: int, month: int, n: int) -> int:
+    first = datetime(year, month, 1).weekday()  # Monday = 0
+    return 1 + (6 - first) % 7 + 7 * (n - 1)
+
+
+def _today_et(now_utc: datetime) -> str:
+    """US/Eastern calendar date, DST-aware without a tzdata dependency."""
+    y = now_utc.year
+    dst_start = datetime(y, 3, _nth_sunday(y, 3, 2), 7, tzinfo=timezone.utc)
+    dst_end = datetime(y, 11, _nth_sunday(y, 11, 1), 6, tzinfo=timezone.utc)
+    offset = -4 if dst_start <= now_utc < dst_end else -5
+    return (now_utc.astimezone(timezone.utc) + timedelta(hours=offset)).strftime("%Y-%m-%d")
 
 
 def _completed_bars(bars: list[dict[str, Any]], now_utc: datetime) -> list[dict[str, Any]]:
-    """Drop today's partial US/Eastern bar if present."""
-    today_et = now_utc.astimezone(ET_APPROX).strftime("%Y-%m-%d")
-    out: list[dict[str, Any]] = []
-    for b in bars:
-        ts_raw = str(b.get("t", ""))
-        try:
-            dt_et = datetime.fromisoformat(ts_raw.replace("Z", "+00:00")).astimezone(ET_APPROX)
-            if dt_et.strftime("%Y-%m-%d") == today_et:
-                continue
-        except ValueError:
-            pass
-        out.append(b)
-    return out
+    """Bars for sessions before today (US/Eastern), in the order given.
+
+    Alpaca stamps daily bars at midnight Eastern (04:00Z or 05:00Z), so the
+    session date is the date part of the timestamp. Never timezone-shift it.
+    """
+    today = _today_et(now_utc)
+    done = [b for b in bars if str(b.get("t", ""))[:10] < today]
+    return done
+
+
+def bars_are_stale(bars: list[dict[str, Any]], now_utc: datetime) -> bool:
+    """True if the newest completed bar is too old to describe the market."""
+    done = _completed_bars(bars, now_utc)
+    if not done:
+        return False  # reported as insufficient_history
+    last = datetime.fromisoformat(str(done[-1]["t"])[:10])
+    today = datetime.fromisoformat(_today_et(now_utc))
+    return (today - last).days > MAX_BAR_AGE_DAYS
+
+
+def _finite(value: Any) -> float | None:
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return out if math.isfinite(out) else None
 
 
 def evaluate_regime_gate(
@@ -109,8 +134,8 @@ def evaluate_quote_gate(
     ask_raw = quote.get("ap")
     ts_raw = quote.get("t")
 
-    bid = float(bid_raw) if bid_raw is not None else None
-    ask = float(ask_raw) if ask_raw is not None else None
+    bid = _finite(bid_raw)
+    ask = _finite(ask_raw)
 
     reasons: list[str] = []
     mid: float | None = None
@@ -135,7 +160,7 @@ def evaluate_quote_gate(
                 reasons.append("stale_quote")
             elif quote_age_s < -5.0:
                 reasons.append("future_quote_timestamp")
-        except ValueError:
+        except (ValueError, TypeError):  # TypeError: timestamp without offset
             reasons.append("invalid_quote_timestamp")
     else:
         reasons.append("missing_quote_timestamp")
